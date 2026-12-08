@@ -6,6 +6,23 @@ namespace
 constexpr auto OptimizedFlatChunkSize = 16000;
 }
 
+namespace
+{
+// Patch 2.51 removed TweakDBID::Derive from the address library. It only registers debug names for TweakDBIDs,
+// so when it can't be resolved we skip name registration instead of terminating the game.
+bool CanRegisterTweakDBIDNames()
+{
+    static const bool s_available = []() {
+        using ResolveFunc = uintptr_t (*)(uint32_t);
+        const auto module = GetModuleHandleW(L"RED4ext.dll");
+        const auto resolve =
+            module ? reinterpret_cast<ResolveFunc>(GetProcAddress(module, "RED4ext_ResolveAddress")) : nullptr;
+        return resolve && resolve(Red::AddressLib::TweakDBID_Derive) != 0;
+    }();
+    return s_available;
+}
+}
+
 Red::TweakDBManager::TweakDBManager()
     : TweakDBManager(Red::TweakDB::Get())
 {
@@ -628,7 +645,8 @@ void Red::TweakDBManager::InheritFlats(const Red::TweakDBManager::BatchPtr& aBat
 void Red::TweakDBManager::CreateBaseName(Red::TweakDBID aId, const std::string& aName)
 {
     Red::TweakDBID empty;
-    Raw::CreateTweakDBID(&empty, &aId, aName.c_str());
+    if (CanRegisterTweakDBIDNames())
+        Raw::CreateTweakDBID(&empty, &aId, aName.c_str());
 
     {
         std::unique_lock _(m_mutex);
@@ -658,6 +676,9 @@ void Red::TweakDBManager::CreateExtraNames(Red::TweakDBID aId, const std::string
         }
 
         m_knownNames[propId] = propName;
+
+        if (!CanRegisterTweakDBIDNames())
+            continue;
 
         if (propInfo->dataOffset)
         {
