@@ -628,7 +628,7 @@ void Red::TweakDBManager::InheritFlats(const Red::TweakDBManager::BatchPtr& aBat
 void Red::TweakDBManager::CreateBaseName(Red::TweakDBID aId, const std::string& aName)
 {
     Red::TweakDBID empty;
-    Raw::CreateTweakDBID(&empty, &aId, aName.c_str());
+    Raw::CreateTweakDBID(&empty,aName.c_str(), aId);
 
     {
         std::unique_lock _(m_mutex);
@@ -661,12 +661,12 @@ void Red::TweakDBManager::CreateExtraNames(Red::TweakDBID aId, const std::string
 
         if (propInfo->dataOffset)
         {
-            Raw::CreateTweakDBID(&aId, &propId, propInfo->appendix.c_str());
+            Raw::CreateTweakDBID(&aId, propInfo->appendix.c_str(), propId);
         }
         else if (IsFlatExists(propId))
         {
             Red::TweakDBID empty;
-            Raw::CreateTweakDBID(&empty, &propId, propName.c_str());
+            Raw::CreateTweakDBID(&empty, propName.c_str(), propId);
         }
     }
 }
