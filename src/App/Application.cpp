@@ -18,7 +18,8 @@ App::Application::Application(HMODULE aHandle, const RED4ext::v1::Sdk* aSdk)
     Register<Support::MinHookProvider>();
     Register<Support::SpdlogProvider>()
         ->AppendTimestampToLogName()
-        ->CreateRecentLogSymlink();
+        ->CreateRecentLogSymlink()
+        ->ToggleDebugOutput(true);
     Register<Support::RED4extProvider>(aHandle, aSdk)
         ->EnableAddressLibrary()
         ->RegisterScripts(Env::PluginScriptsDir());
