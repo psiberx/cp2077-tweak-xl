@@ -19,7 +19,7 @@ class TweakService
     , public Core::LoggingAgent
 {
 public:
-    TweakService(const Core::SemvVer& aProductVer, std::filesystem::path aGameDir, std::filesystem::path aTweaksDir,
+    TweakService(const Core::SemVer& aProductVer, std::filesystem::path aGameDir, std::filesystem::path aTweaksDir,
                  std::filesystem::path aInheritanceMapPath, std::filesystem::path aExtraFlatsPath,
                  std::filesystem::path aSourcesDir);
 
@@ -51,7 +51,7 @@ protected:
     std::filesystem::path m_sourcesDir;
     std::filesystem::path m_inheritanceMapPath;
     std::filesystem::path m_extraFlatsPath;
-    const Core::SemvVer& m_productVer;
+    const Core::SemVer& m_productVer;
     Core::Vector<std::filesystem::path> m_importPaths;
     Core::SharedPtr<Red::TweakDBReflection> m_reflection;
     Core::SharedPtr<Red::TweakDBManager> m_manager;

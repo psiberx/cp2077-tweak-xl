@@ -7,7 +7,7 @@ namespace App
 class TweakContext
 {
 public:
-    TweakContext(const Core::SemvVer& aProductVer)
+    TweakContext(const Core::SemVer& aProductVer)
         : m_gameVersion(static_cast<uint8_t>(aProductVer.major),
                         static_cast<uint8_t>(aProductVer.minor),
                         static_cast<uint8_t>(aProductVer.patch))

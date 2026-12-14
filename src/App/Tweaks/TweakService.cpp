@@ -5,7 +5,7 @@
 #include "App/Tweaks/Metadata/MetadataImporter.hpp"
 #include "Red/TweakDB/Raws.hpp"
 
-App::TweakService::TweakService(const Core::SemvVer& aProductVer, std::filesystem::path aGameDir,
+App::TweakService::TweakService(const Core::SemVer& aProductVer, std::filesystem::path aGameDir,
                                 std::filesystem::path aTweaksDir, std::filesystem::path aInheritanceMapPath,
                                 std::filesystem::path aExtraFlatsPath, std::filesystem::path aSourcesDir)
     : m_gameDir(std::move(aGameDir))

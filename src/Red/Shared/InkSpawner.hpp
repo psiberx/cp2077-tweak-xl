@@ -4,7 +4,9 @@ namespace Red
 {
 struct InkSpawningRequest
 {
-    uint8_t unk00[0x48];                             // 00
+    void* unk00;                                     // 00
+    Handle<ISerializable> unk08;                     // 08 - inkAsyncSpawnRequest
+    uint8_t unk18[0x30];                             // 18
     CName itemName;                                  // 48
     WeakHandle<ink::Widget> parentWidget;            // 50
     Handle<ink::Widget> rootWidget;                  // 60
@@ -12,8 +14,6 @@ struct InkSpawningRequest
     Handle<ink::WidgetLibraryResource> library;      // 80
     Handle<ink::WidgetLibraryItemInstance> instance; // 90
     ResourcePath externalLibrary;                    // A0
-    // bool flag;                                    // F8
-    // uint8_t status;                               // 1AC
 };
 RED4EXT_ASSERT_OFFSET(InkSpawningRequest, itemName, 0x48);
 RED4EXT_ASSERT_OFFSET(InkSpawningRequest, rootWidget, 0x60);

@@ -22,15 +22,8 @@ constexpr auto RemoveOp = Red::FNV1a64("!remove");
 constexpr auto RemoveAllOp = Red::FNV1a64("!remove-all");
 
 constexpr auto UIIconType = Red::CName("gamedataUIIcon_Record");
-constexpr auto StringType = Red::CName("String");
 
 constexpr auto PropSeparator = ".";
-
-constexpr auto LegacyGroupsNodeKey = "groups";
-constexpr auto LegacyMembersNodeKey = "members";
-constexpr auto LegacyFlatsNodeKey = "flats";
-constexpr auto LegacyTypeNodeKey = "type";
-constexpr auto LegacyValueNodeKey = "value";
 }
 
 App::YamlReader::YamlReader(Core::SharedPtr<Red::TweakDBManager> aManager, Core::SharedPtr<App::TweakContext> aContext)
