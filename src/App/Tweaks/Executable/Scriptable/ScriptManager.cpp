@@ -7,7 +7,7 @@ void App::ScriptManager::SetManager(Core::SharedPtr<Red::TweakDBManager> aManage
     s_reflection = s_manager->GetReflection();
 }
 
-void App::ScriptManager::SetFlat(Red::IScriptable*, Red::CStackFrame* aFrame, bool* aRet, void*)
+void App::ScriptManager::SetFlat(Red::IScriptable*, Red::CStackFrame* aFrame, bool* aRet, const Red::IType*)
 {
     Red::TweakDBID flatID;
     Red::Variant variant;
@@ -29,7 +29,7 @@ void App::ScriptManager::SetFlat(Red::IScriptable*, Red::CStackFrame* aFrame, bo
     }
 }
 
-void App::ScriptManager::CreateRecord(Red::IScriptable*, Red::CStackFrame* aFrame, bool* aRet, void*)
+void App::ScriptManager::CreateRecord(Red::IScriptable*, Red::CStackFrame* aFrame, bool* aRet, const Red::IType*)
 {
     Red::TweakDBID recordID;
     Red::CName typeName;
@@ -54,7 +54,7 @@ void App::ScriptManager::CreateRecord(Red::IScriptable*, Red::CStackFrame* aFram
     }
 }
 
-void App::ScriptManager::CloneRecord(Red::IScriptable*, Red::CStackFrame* aFrame, bool* aRet, void*)
+void App::ScriptManager::CloneRecord(Red::IScriptable*, Red::CStackFrame* aFrame, bool* aRet, const Red::IType*)
 {
     Red::TweakDBID recordID;
     Red::TweakDBID sourceID;
@@ -74,7 +74,7 @@ void App::ScriptManager::CloneRecord(Red::IScriptable*, Red::CStackFrame* aFrame
     }
 }
 
-void App::ScriptManager::UpdateRecord(Red::IScriptable*, Red::CStackFrame* aFrame, bool* aRet, void*)
+void App::ScriptManager::UpdateRecord(Red::IScriptable*, Red::CStackFrame* aFrame, bool* aRet, const Red::IType*)
 {
     Red::TweakDBID recordID;
 
@@ -92,7 +92,7 @@ void App::ScriptManager::UpdateRecord(Red::IScriptable*, Red::CStackFrame* aFram
     }
 }
 
-void App::ScriptManager::RegisterName(Red::IScriptable*, Red::CStackFrame* aFrame, bool* aRet, void*)
+void App::ScriptManager::RegisterName(Red::IScriptable*, Red::CStackFrame* aFrame, bool* aRet, const Red::IType*)
 {
     Red::CName name;
 

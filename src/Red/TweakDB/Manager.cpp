@@ -627,8 +627,7 @@ void Red::TweakDBManager::InheritFlats(const Red::TweakDBManager::BatchPtr& aBat
 
 void Red::TweakDBManager::CreateBaseName(Red::TweakDBID aId, const std::string& aName)
 {
-    Red::TweakDBID empty;
-    Raw::CreateTweakDBID(&empty,aName.c_str(), aId);
+    Raw::CreateTweakDBID(&aId, aName.c_str(), {});
 
     {
         std::unique_lock _(m_mutex);

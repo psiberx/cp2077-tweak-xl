@@ -14,11 +14,11 @@ public:
     static Red::Handle<ScriptBatch> StartBatch();
 
 private:
-    static void SetFlat(Red::IScriptable* aContext, Red::CStackFrame* aFrame, bool* aRet, void*);
-    static void CreateRecord(Red::IScriptable* aContext, Red::CStackFrame* aFrame, bool* aRet, void*);
-    static void CloneRecord(Red::IScriptable* aContext, Red::CStackFrame* aFrame, bool* aRet, void*);
-    static void UpdateRecord(Red::IScriptable* aContext, Red::CStackFrame* aFrame, bool* aRet, void*);
-    static void RegisterName(Red::IScriptable* aContext, Red::CStackFrame* aFrame, bool* aRet, void*);
+    static void SetFlat(Red::IScriptable* aContext, Red::CStackFrame* aFrame, bool* aRet, const Red::IType*);
+    static void CreateRecord(Red::IScriptable* aContext, Red::CStackFrame* aFrame, bool* aRet, const Red::IType*);
+    static void CloneRecord(Red::IScriptable* aContext, Red::CStackFrame* aFrame, bool* aRet, const Red::IType*);
+    static void UpdateRecord(Red::IScriptable* aContext, Red::CStackFrame* aFrame, bool* aRet, const Red::IType*);
+    static void RegisterName(Red::IScriptable* aContext, Red::CStackFrame* aFrame, bool* aRet, const Red::IType*);
 
     inline static Core::SharedPtr<Red::TweakDBManager> s_manager;
     inline static Core::SharedPtr<Red::TweakDBReflection> s_reflection;

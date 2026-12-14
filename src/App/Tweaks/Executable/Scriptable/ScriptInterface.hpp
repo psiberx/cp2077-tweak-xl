@@ -15,11 +15,11 @@ private:
     using RecordHandle = Red::Handle<Red::TweakDBRecord>;
     using RecordArray = Red::DynArray<RecordHandle>;
 
-    static void GetFlat(Red::IScriptable*, Red::CStackFrame* aFrame, Red::Variant* aRet, void*);
-    static void GetRecord(Red::IScriptable*, Red::CStackFrame* aFrame, RecordHandle* aRet, void*);
-    static void GetRecords(Red::IScriptable*, Red::CStackFrame* aFrame, RecordArray* aRet, void*);
-    static void GetRecordCount(Red::IScriptable*, Red::CStackFrame* aFrame, uint32_t* aRet, void*);
-    static void GetRecordByIndex(Red::IScriptable*, Red::CStackFrame* aFrame, RecordHandle* aRet, void*);
+    static void GetFlat(Red::IScriptable*, Red::CStackFrame* aFrame, Red::Variant* aRet, const Red::IType*);
+    static void GetRecord(Red::IScriptable*, Red::CStackFrame* aFrame, RecordHandle* aRet, const Red::IType*);
+    static void GetRecords(Red::IScriptable*, Red::CStackFrame* aFrame, RecordArray* aRet, const Red::IType*);
+    static void GetRecordCount(Red::IScriptable*, Red::CStackFrame* aFrame, uint32_t* aRet, const Red::IType*);
+    static void GetRecordByIndex(Red::IScriptable*, Red::CStackFrame* aFrame, RecordHandle* aRet, const Red::IType*);
 
     static RecordArray* FetchRecords(Red::CName aTypeName);
 

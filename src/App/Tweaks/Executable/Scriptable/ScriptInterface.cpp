@@ -5,7 +5,7 @@ void App::ScriptInterface::SetReflection(Core::SharedPtr<Red::TweakDBReflection>
     s_reflection = std::move(aReflection);
 }
 
-void App::ScriptInterface::GetFlat(Red::IScriptable*, Red::CStackFrame* aFrame, Red::Variant* aRet, void*)
+void App::ScriptInterface::GetFlat(Red::IScriptable*, Red::CStackFrame* aFrame, Red::Variant* aRet, const Red::IType*)
 {
     Red::TweakDBID flatID;
 
@@ -40,7 +40,7 @@ void App::ScriptInterface::GetFlat(Red::IScriptable*, Red::CStackFrame* aFrame, 
     aRet->Fill(data.type, data.value);
 }
 
-void App::ScriptInterface::GetRecord(Red::IScriptable*, Red::CStackFrame* aFrame, RecordHandle* aRet, void*)
+void App::ScriptInterface::GetRecord(Red::IScriptable*, Red::CStackFrame* aFrame, RecordHandle* aRet, const Red::IType*)
 {
     Red::TweakDBID recordID;
 
@@ -63,7 +63,7 @@ void App::ScriptInterface::GetRecord(Red::IScriptable*, Red::CStackFrame* aFrame
     *aRet = record;
 }
 
-void App::ScriptInterface::GetRecords(Red::IScriptable*, Red::CStackFrame* aFrame, RecordArray* aRet, void*)
+void App::ScriptInterface::GetRecords(Red::IScriptable*, Red::CStackFrame* aFrame, RecordArray* aRet, const Red::IType*)
 {
     Red::CName recordTypeName;
 
@@ -81,7 +81,7 @@ void App::ScriptInterface::GetRecords(Red::IScriptable*, Red::CStackFrame* aFram
     *aRet = *records;
 }
 
-void App::ScriptInterface::GetRecordCount(Red::IScriptable*, Red::CStackFrame* aFrame, uint32_t* aRet, void*)
+void App::ScriptInterface::GetRecordCount(Red::IScriptable*, Red::CStackFrame* aFrame, uint32_t* aRet, const Red::IType*)
 {
     Red::CName recordTypeName;
 
@@ -96,7 +96,7 @@ void App::ScriptInterface::GetRecordCount(Red::IScriptable*, Red::CStackFrame* a
     *aRet = records ? records->Size() : 0;
 }
 
-void App::ScriptInterface::GetRecordByIndex(Red::IScriptable*, Red::CStackFrame* aFrame, RecordHandle* aRet, void*)
+void App::ScriptInterface::GetRecordByIndex(Red::IScriptable*, Red::CStackFrame* aFrame, RecordHandle* aRet, const Red::IType*)
 {
     Red::CName recordTypeName;
     uint32_t recordIndex;
