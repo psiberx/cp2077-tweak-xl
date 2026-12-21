@@ -1,7 +1,5 @@
 #pragma once
 
-#include "Red/Shared/Image.hpp"
-
 namespace Red
 {
 struct EventManager {};
@@ -10,6 +8,12 @@ struct EventManager {};
 namespace Raw::inkLayer
 {
 using EventBroker = Core::OffsetPtr<0xA8, void*>;
+
+constexpr auto AttachLibraryInstance = Core::RawFunc<
+    /* addr = */ Red::AddressLib::InkLayer_AttachLibraryInstance,
+    /* type = */ void (*)(Red::inkLayer* aLayer,
+                          const Red::Handle<Red::inkWidgetLibraryItemInstance>& aInstance,
+                          const Red::Handle<Red::inkWidgetLibraryResource>& aLibrary)>();
 }
 
 namespace Raw::inkLayerProxy
@@ -42,6 +46,13 @@ constexpr auto ScriptReparent = Core::RawFunc<
 constexpr auto TriggerEvent = Core::RawFunc<
     /* addr = */ Red::AddressLib::InkWidget_TriggerEvent,
     /* type = */ bool (*)(void* aManager, Red::CName aName, Red::Handle<Red::Event> aObject)>();
+
+constexpr auto SpawnFromLibrary = Core::RawFunc<
+    /* addr = */ Red::AddressLib::InkWidget_SpawnFromLibrary,
+    /* type = */ void (*)(Red::Handle<Red::inkWidgetLibraryItemInstance>& aOut,
+                          const Red::Handle<Red::inkWidget>& aParent,
+                          const Red::Handle<Red::inkWidgetLibraryResource>& aLibrary,
+                          Red::CName aItemName)>();
 }
 
 namespace Raw::inkCompoundWidget
@@ -62,16 +73,6 @@ constexpr auto SetDynamicTexture = Core::RawFunc<
     /* type = */ void (*)(Red::inkImageWidget* aWidget, const Red::Handle<Red::DynamicTexture>& aTexture)>();
 }
 
-namespace Raw::inkTextureAtlas
-{
-using DynamicTexture = Core::OffsetPtr<0x6B, Red::Handle<Red::DynamicTexture>>;
-
-constexpr auto AddPart = Core::RawFunc<
-    /* addr = */ Red::AddressLib::InkTextureAtlas_AddPart,
-    /* type = */ void* (*)(Red::inkTextureAtlas* aAtlas, const Red::Vector2& aOffset, const Red::Vector2& aSize,
-                           Red::CName aName)>();
-}
-
 namespace Raw::inkLogicController
 {
 constexpr auto OnInitialize = Core::RawFunc<
@@ -89,6 +90,58 @@ constexpr auto OnArrangeChildrenComplete = Core::RawFunc<
 
 namespace Red
 {
+template<typename T>
+Handle<T> GetClosestWidget(const Handle<inkWidget>& aWidget)
+{
+    auto closestWidget = aWidget;
+
+    while (true)
+    {
+        if (!closestWidget)
+        {
+            break;
+        }
+
+        if (auto typeWidget = Cast<T>(closestWidget))
+        {
+            return typeWidget;
+        }
+
+        {
+            std::shared_lock _(aWidget->parentLock);
+            closestWidget = closestWidget->parentWidget.Lock();
+        }
+    }
+
+    return closestWidget;
+}
+
+template<typename T>
+T* GetClosestWidget(inkWidget* aWidget)
+{
+    auto closestWidget = aWidget;
+
+    while (true)
+    {
+        if (!closestWidget)
+        {
+            break;
+        }
+
+        if (auto typeWidget = Cast<T>(closestWidget))
+        {
+            return typeWidget;
+        }
+
+        {
+            std::shared_lock _(aWidget->parentLock);
+            closestWidget = closestWidget->parentWidget.Lock();
+        }
+    }
+
+    return nullptr;
+}
+
 inline DynArray<Handle<inkWidget>> CollectWidgets(const Handle<inkWidget>& aRoot)
 {
     DynArray<Handle<inkWidget>> result;
@@ -131,25 +184,5 @@ inline DynArray<Handle<inkWidgetLogicController>> CollectControllers(const Handl
     }
 
     return result;
-}
-
-inline Handle<inkTextureAtlas> CreateDynamicAtlasFromPNG(const CString& aPath)
-{
-    auto texture = CreateDynamicTextureFromPNG(aPath);
-
-    if (!texture)
-    {
-        return {};
-    }
-
-    auto atlas = MakeScriptedHandle<inkTextureAtlas>();
-    atlas->activeTexture = inkTextureType::DynamicTexture;
-    Raw::inkTextureAtlas::DynamicTexture::Set(atlas, texture);
-
-    Vector2 pos{};
-    Vector2 size{static_cast<float>(texture->width), static_cast<float>(texture->height)};
-    Raw::inkTextureAtlas::AddPart(atlas, pos, size, "img");
-
-    return atlas;
 }
 }
