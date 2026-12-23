@@ -1,7 +1,6 @@
 #include "Application.hpp"
 #include "App/Environment.hpp"
 #include "App/Migration.hpp"
-#include "App/Project.hpp"
 #include "App/Stats/StatService.hpp"
 #include "App/Tweaks/TweakService.hpp"
 #include "Core/Foundation/RuntimeProvider.hpp"
