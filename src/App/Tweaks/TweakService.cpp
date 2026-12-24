@@ -23,24 +23,35 @@ void App::TweakService::OnBootstrap()
     CreateTweaksDir();
 
     HookAfter<Raw::TryLoadTweakDB>([&](bool& aSuccess) {
-        if (aSuccess)
+        if (!aSuccess)
         {
-            m_reflection = Core::MakeShared<Red::TweakDBReflection>();
-            m_manager = Core::MakeShared<Red::TweakDBManager>(m_reflection);
-            m_context = Core::MakeShared<App::TweakContext>(m_productVer);
-            m_importer = Core::MakeShared<App::TweakImporter>(m_manager, m_context);
-            m_executor = Core::MakeShared<App::TweakExecutor>(m_manager);
-            m_changelog = Core::MakeShared<App::TweakChangelog>();
+            return;
+        }
 
+        if (!m_reflection)
+        {
+            LogInfo("TweakDB is loading...");
+        }
+        else
+        {
+            LogInfo("TweakDB is reloading...");
+        }
+
+        m_reflection = Core::MakeShared<Red::TweakDBReflection>();
+        m_manager = Core::MakeShared<Red::TweakDBManager>(m_reflection);
+        m_context = Core::MakeShared<App::TweakContext>(m_productVer);
+        m_importer = Core::MakeShared<App::TweakImporter>(m_manager, m_context);
+        m_executor = Core::MakeShared<App::TweakExecutor>(m_manager);
+        m_changelog = Core::MakeShared<App::TweakChangelog>();
+
+        ReportUsage();
+
+        if (ImportMetadata())
+        {
+            EnsureRuntimeAccess();
+            ApplyPatches();
+            LoadTweaks();
             ReportUsage();
-
-            if (ImportMetadata())
-            {
-                EnsureRuntimeAccess();
-                ApplyPatches();
-                LoadTweaks();
-                ReportUsage();
-            }
         }
     });
 
