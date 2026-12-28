@@ -1,11 +1,6 @@
 #include "Manager.hpp"
 #include "Red/TweakDB/Raws.hpp"
 
-namespace
-{
-constexpr auto OptimizedFlatChunkSize = 16000;
-}
-
 Red::TweakDBManager::TweakDBManager()
     : TweakDBManager(Red::TweakDB::Get())
 {
@@ -393,26 +388,23 @@ void Red::TweakDBManager::CommitBatch(const BatchPtr& aBatch)
         CreateBaseName(id, name);
     }
 
+    if (!aBatch->flats.empty())
     {
-        Red::SortedUniqueArray<Red::TweakDBID> flatsChunk;
+        // Every merge has to shift the tail of the TweakDB flats array, which holds millions of entries.
+        // Merging all flats at once, in sorted order, shifts it only once.
+        Core::Vector<Red::TweakDBID> orderedFlats(aBatch->flats.begin(), aBatch->flats.end());
+        std::sort(orderedFlats.begin(), orderedFlats.end());
 
-        for (const auto& flatId : aBatch->flats)
+        Red::SortedUniqueArray<Red::TweakDBID> sortedFlats;
+        sortedFlats.Reserve(static_cast<uint32_t>(orderedFlats.size()));
+
+        for (const auto& flatId : orderedFlats)
         {
-            flatsChunk.InsertOrAssign(flatId);
-
-            if (flatsChunk.size >= OptimizedFlatChunkSize)
-            {
-                std::unique_lock flatLockRW(m_tweakDb->mutex00);
-                m_tweakDb->flats.InsertOrAssign(flatsChunk);
-                flatsChunk.Clear();
-            }
+            sortedFlats.InsertOrAssign(flatId);
         }
 
-        if (flatsChunk.size > 0)
-        {
-            std::unique_lock flatLockRW(m_tweakDb->mutex00);
-            m_tweakDb->flats.InsertOrAssign(flatsChunk);
-        }
+        std::unique_lock flatLockRW(m_tweakDb->mutex00);
+        m_tweakDb->flats.InsertOrAssign(sortedFlats);
     }
 
     for (const auto& [recordId, recordInfo] : aBatch->records)
