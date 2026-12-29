@@ -1,7 +1,7 @@
 #pragma once
 
 #include "App/Utils/Str.hpp"
-#include "Red/Localization.hpp"
+#include "Red/Shared/Localization.hpp"
 #include "Red/TweakDB/Manager.hpp"
 
 namespace App

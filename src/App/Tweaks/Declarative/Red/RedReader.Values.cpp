@@ -1,6 +1,6 @@
 #include "RedReader.hpp"
 #include "App/Utils/Str.hpp"
-#include "Red/Localization.hpp"
+#include "Red/Shared/Localization.hpp"
 #include "Red/TweakDB/Source/Grammar.hpp"
 
 namespace

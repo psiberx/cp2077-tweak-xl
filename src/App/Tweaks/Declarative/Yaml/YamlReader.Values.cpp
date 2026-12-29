@@ -1,6 +1,6 @@
 #include "YamlReader.hpp"
 #include "App/Utils/Str.hpp"
-#include "Red/Localization.hpp"
+#include "Red/Shared/Localization.hpp"
 #include "Red/TweakDB/Reflection.hpp"
 
 template<typename T>
