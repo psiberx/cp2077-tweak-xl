@@ -1,4 +1,5 @@
 #include "Reflection.hpp"
+#include "Red/TweakDB/Alias.hpp"
 #include "Red/TweakDB/Source/Grammar.hpp"
 #include "Red/TweakDB/Source/Source.hpp"
 
@@ -19,7 +20,38 @@ constexpr auto ScriptResRefArrayTypeName = Red::GetTypeName<Red::DynArray<Red::R
 
 constexpr auto NameSeparator = Red::TweakGrammar::Name::Separator;
 constexpr auto PropSeparator = std::string_view(NameSeparator);
-constexpr auto DataOffsetSize = 12;
+constexpr auto DataFieldSize = sizeof(Red::TweakDBDataField);
+constexpr auto EnumFieldSize = sizeof(uint32_t);
+constexpr auto EnumGetterName = Red::CName("EnumName");
+
+const Core::Map<Red::CName, size_t> s_flatFieldWeight = {
+    {Red::ERTDBFlatType::String, 0x20},
+    {Red::ERTDBFlatType::Quaternion, 0x20},
+    {Red::ERTDBFlatType::TweakDBID, 0x18},
+    {Red::ERTDBFlatType::IntArray, 0x10},
+    {Red::ERTDBFlatType::FloatArray, 0x10},
+    {Red::ERTDBFlatType::BoolArray, 0x10},
+    {Red::ERTDBFlatType::StringArray, 0x10},
+    {Red::ERTDBFlatType::CNameArray, 0x10},
+    {Red::ERTDBFlatType::TweakDBIDArray, 0x10},
+    {Red::ERTDBFlatType::LocKeyArray, 0x10},
+    {Red::ERTDBFlatType::ResRefArray, 0x10},
+    {Red::ERTDBFlatType::QuaternionArray, 0x10},
+    {Red::ERTDBFlatType::EulerAnglesArray, 0x10},
+    {Red::ERTDBFlatType::Vector3Array, 0x10},
+    {Red::ERTDBFlatType::Vector2Array, 0x10},
+    {Red::ERTDBFlatType::ColorArray, 0x10},
+    {Red::ERTDBFlatType::CName, 0x8},
+    {Red::ERTDBFlatType::LocKey, 0x8},
+    {Red::ERTDBFlatType::ResRef, 0x8},
+    {Red::ERTDBFlatType::EulerAngles, 0x4},
+    {Red::ERTDBFlatType::Vector3, 0x4},
+    {Red::ERTDBFlatType::Vector2, 0x4},
+    {Red::ERTDBFlatType::Color, 0x4},
+    {Red::ERTDBFlatType::Int, 0x4},
+    {Red::ERTDBFlatType::Float, 0x4},
+    {Red::ERTDBFlatType::Bool, 0x1},
+};
 }
 
 Red::TweakDBReflection::TweakDBReflection()
@@ -35,14 +67,18 @@ Red::TweakDBReflection::TweakDBReflection(Red::TweakDB* aTweakDb)
 
 const Red::TweakDBRecordInfo* Red::TweakDBReflection::GetRecordInfo(const Red::CClass* aType)
 {
-    if (!IsRecordType(aType))
+    if (!aType)
+    {
         return nullptr;
+    }
 
     {
-        std::shared_lock lockR(m_mutex);
+        std::shared_lock _(m_mutex);
         auto iter = m_resolved.find(aType->GetName());
         if (iter != m_resolved.end())
+        {
             return iter->second.get();
+        }
     }
 
     return CollectRecordInfo(aType).get();
@@ -50,11 +86,18 @@ const Red::TweakDBRecordInfo* Red::TweakDBReflection::GetRecordInfo(const Red::C
 
 const Red::TweakDBRecordInfo* Red::TweakDBReflection::GetRecordInfo(Red::CName aTypeName)
 {
+    if (!aTypeName)
+    {
+        return nullptr;
+    }
+
     {
         std::shared_lock lockR(m_mutex);
         auto iter = m_resolved.find(aTypeName);
         if (iter != m_resolved.end())
+        {
             return iter->second.get();
+        }
     }
 
     return CollectRecordInfo(m_rtti->GetClass(aTypeName)).get();
@@ -81,14 +124,6 @@ Core::SharedPtr<Red::TweakDBRecordInfo> Red::TweakDBReflection::CollectRecordInf
     recordInfo->typeHash = GetRecordTypeHash(aType);
     recordInfo->shortName = GetRecordShortName(aType->name);
 
-    const auto parentInfo = CollectRecordInfo(aType->parent, sampleId);
-    if (parentInfo)
-    {
-        recordInfo->parent = aType->parent;
-        recordInfo->props.insert(parentInfo->props.begin(), parentInfo->props.end());
-        recordInfo->extraFlats = parentInfo->extraFlats;
-    }
-
     const auto baseOffset = aType->parent->size;
 
     for (uint32_t funcIndex = 0u; funcIndex < aType->funcs.Size(); ++funcIndex)
@@ -96,10 +131,8 @@ Core::SharedPtr<Red::TweakDBRecordInfo> Red::TweakDBReflection::CollectRecordInf
         const auto func = aType->funcs[funcIndex];
 
         auto propName = ResolvePropertyName(sampleId, func->shortName);
-
         auto propInfo = Red::MakeInstance<Red::TweakDBPropertyInfo>();
         propInfo->name = Red::CName(propName.c_str());
-        propInfo->dataOffset = baseOffset + (recordInfo->props.size() * DataOffsetSize);
 
         // Case: Foreign Key Array => TweakDBID[]
         if (!func->returnType)
@@ -174,8 +207,10 @@ Core::SharedPtr<Red::TweakDBRecordInfo> Red::TweakDBReflection::CollectRecordInf
             }
             case Red::ERTTIType::Enum:
             {
-                // Some types have additional enum getters,
-                // but they're not backed by any flat.
+                if (!recordInfo->enumFieldType)
+                {
+                    recordInfo->enumFieldType = static_cast<Red::CEnum*>(returnType);
+                }
                 continue;
             }
             default:
@@ -206,14 +241,57 @@ Core::SharedPtr<Red::TweakDBRecordInfo> Red::TweakDBReflection::CollectRecordInf
         propInfo->appendix = PropSeparator;
         propInfo->appendix.append(propName);
 
-        recordInfo->props[propInfo->name] = propInfo;
+        recordInfo->props.push_back(propInfo);
+        recordInfo->propsByName[propInfo->name] = propInfo;
+    }
+
+    std::ranges::stable_sort(recordInfo->props, [](const auto& a, const auto& b) {
+        return s_flatFieldWeight.at(a->type->GetName()) > s_flatFieldWeight.at(b->type->GetName());
+    });
+
+    for (auto i = 0; i < recordInfo->props.size(); ++i)
+    {
+        const auto& prop = recordInfo->props[i];
+        prop->dataOffset = baseOffset + (DataFieldSize * i);
+    }
+
+    if (recordInfo->enumFieldType)
+    {
+        auto precedingFieldCount = recordInfo->props.size();
+
+        for (auto i = static_cast<int32_t>(recordInfo->props.size() - 1); i >= 0; --i)
+        {
+            const auto& prop = recordInfo->props[i];
+
+            if (s_flatFieldWeight.at(prop->type->GetName()) >= EnumFieldSize)
+            {
+                break;
+            }
+
+            prop->dataOffset += EnumFieldSize;
+            --precedingFieldCount;
+        }
+
+        recordInfo->enumFieldOffset = baseOffset + (DataFieldSize * precedingFieldCount);
+    }
+    else
+    {
+        recordInfo->enumFieldOffset = 0;
+    }
+
+    for (auto& propInfo : recordInfo->props)
+    {
+        if (propInfo->dataOffset)
+        {
+            propInfo->defaultValue = ResolveDefaultValue(aType, propInfo->appendix);
+        }
     }
 
     {
         auto extraFlatsIt = s_extraFlats.find(aType->name);
         if (extraFlatsIt != s_extraFlats.end())
         {
-            recordInfo->extraFlats = true;
+            recordInfo->hasExtraFlats = true;
 
             for (const auto& extraFlat : extraFlatsIt.value())
             {
@@ -238,16 +316,28 @@ Core::SharedPtr<Red::TweakDBRecordInfo> Red::TweakDBReflection::CollectRecordInf
                 propInfo->dataOffset = 0;
                 propInfo->defaultValue = -1;
 
-                recordInfo->props[propInfo->name] = propInfo;
+                recordInfo->props.push_back(propInfo);
+                recordInfo->propsByName[propInfo->name] = propInfo;
             }
         }
     }
 
-    for (auto& [_, propInfo] : recordInfo->props)
+    if (const auto parentInfo = CollectRecordInfo(aType->parent, sampleId))
     {
-        if (propInfo->dataOffset)
+        recordInfo->parent = aType->parent;
+
+        recordInfo->props.insert(recordInfo->props.begin(), parentInfo->props.begin(), parentInfo->props.end());
+        recordInfo->propsByName.insert(parentInfo->propsByName.begin(), parentInfo->propsByName.end());
+
+        if (!recordInfo->hasExtraFlats)
         {
-            propInfo->defaultValue = ResolveDefaultValue(aType, propInfo->appendix);
+            recordInfo->hasExtraFlats = parentInfo->hasExtraFlats;
+        }
+
+        if (!recordInfo->enumFieldType)
+        {
+            recordInfo->enumFieldType = parentInfo->enumFieldType;
+            recordInfo->enumFieldOffset = parentInfo->enumFieldOffset;
         }
     }
 

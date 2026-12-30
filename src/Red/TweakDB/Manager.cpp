@@ -114,9 +114,7 @@ bool Red::TweakDBManager::CreateRecord(Red::TweakDBID aRecordId, const Red::CCla
         m_tweakDb->flats.Insert(propFlats);
     }
 
-    Raw::CreateRecord(m_tweakDb, recordInfo->typeHash, aRecordId);
-
-    return true;
+    return CreateRecord(aRecordId, recordInfo);
 }
 
 bool Red::TweakDBManager::CloneRecord(Red::TweakDBID aRecordId, Red::TweakDBID aSourceId)
@@ -142,9 +140,7 @@ bool Red::TweakDBManager::CloneRecord(Red::TweakDBID aRecordId, Red::TweakDBID a
         m_tweakDb->flats.Insert(propFlats);
     }
 
-    Raw::CreateRecord(m_tweakDb, recordInfo->typeHash, aRecordId);
-
-    return true;
+    return CreateRecord(aRecordId, recordInfo);
 }
 
 bool Red::TweakDBManager::InheritProps(Red::TweakDBID aRecordId, Red::TweakDBID aSourceId)
@@ -188,8 +184,7 @@ bool Red::TweakDBManager::UpdateRecord(Red::TweakDBID aRecordId)
     if (!record)
         return false;
 
-    std::unique_lock recordLockRW(m_tweakDb->mutex01);
-    return m_tweakDb->UpdateRecord(record);
+    return UpdateRecord(record);
 }
 
 void Red::TweakDBManager::RegisterEnum(Red::TweakDBID aRecordId)
@@ -383,9 +378,12 @@ void Red::TweakDBManager::CommitBatch(const BatchPtr& aBatch)
 {
     std::unique_lock batchLockRW(aBatch->mutex);
 
-    for (const auto& [id, name] : aBatch->names)
+    if (!aBatch->names.empty())
     {
-        CreateBaseName(id, name);
+        for (const auto& [id, name] : aBatch->names)
+        {
+            CreateBaseName(id, name);
+        }
     }
 
     if (!aBatch->flats.empty())
@@ -400,24 +398,34 @@ void Red::TweakDBManager::CommitBatch(const BatchPtr& aBatch)
         m_tweakDb->flats.InsertOrAssign(batchFlats);
     }
 
-    for (const auto& [recordId, recordInfo] : aBatch->records)
+    if (!aBatch->records.empty())
     {
-        const auto record = GetRecord(recordId);
-
-        if (record)
         {
             std::unique_lock recordLockRW(m_tweakDb->mutex01);
-            m_tweakDb->UpdateRecord(record);
+            const auto newSize = m_tweakDb->recordsByID.size + aBatch->records.size();
+            m_tweakDb->recordsByID.Reserve(newSize);
+            m_tweakDb->recordsByType.Reserve(newSize);
         }
-        else
+
+        for (const auto& [recordId, recordInfo] : aBatch->records)
         {
-            Raw::CreateRecord(m_tweakDb, recordInfo->typeHash, recordId);
+            if (const auto record = GetRecord(recordId))
+            {
+                UpdateRecord(record);
+            }
+            else if (recordInfo)
+            {
+                CreateRecord(recordId, recordInfo);
+            }
         }
     }
 
-    for (const auto& [id, name] : aBatch->names)
+    if (!aBatch->names.empty())
     {
-        CreateExtraNames(id, name);
+        for (const auto& [id, name] : aBatch->names)
+        {
+            CreateExtraNames(id, name);
+        }
     }
 
     aBatch->flats.clear();
@@ -470,7 +478,7 @@ Red::TweakDBManager::Result Red::TweakDBManager::AssignFlat(Red::SortedUniqueArr
 void Red::TweakDBManager::InheritFlats(RED4ext::SortedUniqueArray<Red::TweakDBID>& aFlats, Red::TweakDBID aRecordId,
                                        const Red::TweakDBRecordInfo* aRecordInfo)
 {
-    for (const auto& [_, propInfo] : aRecordInfo->props)
+    for (const auto& propInfo : aRecordInfo->props)
     {
         if (!propInfo->dataOffset)
             continue;
@@ -494,7 +502,7 @@ void Red::TweakDBManager::InheritFlats(RED4ext::SortedUniqueArray<Red::TweakDBID
 {
     std::shared_lock flatLockR(m_tweakDb->mutex00);
 
-    for (const auto& [_, propInfo] : aRecordInfo->props)
+    for (const auto& propInfo : aRecordInfo->props)
     {
         const auto baseId = aSourceId + propInfo->appendix;
         const auto* baseFlat = aFlats.Find(baseId);
@@ -556,7 +564,7 @@ Red::TweakDBManager::Result Red::TweakDBManager::AssignFlat(const Red::TweakDBMa
 void Red::TweakDBManager::InheritFlats(const Red::TweakDBManager::BatchPtr& aBatch, Red::TweakDBID aRecordId,
                                        const Red::TweakDBRecordInfo* aRecordInfo)
 {
-    for (const auto& [_, propInfo] : aRecordInfo->props)
+    for (const auto& propInfo : aRecordInfo->props)
     {
         if (!propInfo->dataOffset)
             continue;
@@ -584,7 +592,7 @@ void Red::TweakDBManager::InheritFlats(const Red::TweakDBManager::BatchPtr& aBat
 {
     std::shared_lock flatLockR(m_tweakDb->mutex00);
 
-    for (const auto& [_, propInfo] : aRecordInfo->props)
+    for (const auto& propInfo : aRecordInfo->props)
     {
         auto propFlat = aRecordId + propInfo->appendix;
 
@@ -610,6 +618,74 @@ void Red::TweakDBManager::InheritFlats(const Red::TweakDBManager::BatchPtr& aBat
     }
 }
 
+bool Red::TweakDBManager::CreateRecord(TweakDBID aRecordId, const TweakDBRecordInfo* aRecordInfo)
+{
+    auto record = MakeScriptedHandle<TweakDBRecord>(aRecordInfo->type);
+    record->recordID = aRecordId;
+
+    for (const auto& propInfo : aRecordInfo->props)
+    {
+        if (auto dataField = propInfo->GetDataFieldPtr(record))
+        {
+            dataField->SetFlat(aRecordId + propInfo->appendix);
+            dataField->Invalidate(m_tweakDb->unk160);
+        }
+    }
+
+    if (auto enumField = aRecordInfo->GetEnumFieldPtr(record))
+    {
+        const auto enumNameFlatId = TweakDBID(aRecordId, ".enumName");
+        if (auto enumNameFlat = GetFlat(enumNameFlatId))
+        {
+            auto enumName = enumNameFlat.As<CName>();
+            if (enumNameFlat.type->GetName() == ERTDBFlatType::String)
+            {
+                enumName = enumNameFlat.As<CString>().c_str();
+            }
+            if (enumName)
+            {
+                for (auto i = 0; i < aRecordInfo->enumFieldType->hashList.size(); ++i)
+                {
+                    if (aRecordInfo->enumFieldType->hashList[i] == enumName)
+                    {
+                        *enumField = static_cast<uint32_t>(aRecordInfo->enumFieldType->valueList[i]);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    {
+        std::unique_lock recordLockRW(m_tweakDb->mutex01);
+        m_tweakDb->recordsByID.InsertOrAssign(aRecordId, record);
+        m_tweakDb->recordsByType.Get(const_cast<CClass*>(aRecordInfo->type))->PushBack(record);
+    }
+
+    return true;
+}
+
+bool Red::TweakDBManager::UpdateRecord(TweakDBRecord* aRecord)
+{
+    const auto recordInfo = m_reflection->GetRecordInfo(aRecord->GetNativeType());
+
+    if (!recordInfo)
+    {
+        std::unique_lock recordLockRW(m_tweakDb->mutex01);
+        return m_tweakDb->UpdateRecord(aRecord);
+    }
+
+    for (const auto& propInfo : recordInfo->props)
+    {
+        if (auto dataField = propInfo->GetDataFieldPtr(aRecord))
+        {
+            dataField->Invalidate(m_tweakDb->unk160);
+        }
+    }
+
+    return true;
+}
+
 void Red::TweakDBManager::CreateBaseName(Red::TweakDBID aId, const std::string& aName)
 {
     Raw::CreateTweakDBID(&aId, aName.c_str(), {});
@@ -629,7 +705,7 @@ void Red::TweakDBManager::CreateExtraNames(Red::TweakDBID aId, const std::string
 
     std::unique_lock _(m_mutex);
 
-    for (const auto& [propKey, propInfo] : recordInfo->props)
+    for (const auto& propInfo : recordInfo->props)
     {
         const auto propId = aId + propInfo->appendix;
         const auto propName = aName + propInfo->appendix;

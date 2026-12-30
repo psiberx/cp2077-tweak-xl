@@ -93,6 +93,9 @@ private:
     inline void InheritFlats(const Red::TweakDBManager::BatchPtr& aBatch, Red::TweakDBID aRecordId,
                              const Red::TweakDBRecordInfo* aRecordInfo, Red::TweakDBID aSourceId);
 
+    bool CreateRecord(TweakDBID aRecordId, const TweakDBRecordInfo* aRecordInfo);
+    bool UpdateRecord(TweakDBRecord* aRecord);
+
     void CreateBaseName(Red::TweakDBID aId, const std::string& aName);
     void CreateExtraNames(Red::TweakDBID aId, const std::string& aName, const Red::CClass* aType = nullptr);
 

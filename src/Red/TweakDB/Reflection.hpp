@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Red/TweakDB/Alias.hpp"
+#include "Red/TweakDB/Raws.hpp"
 
 namespace Red
 {
@@ -39,6 +39,17 @@ enum : uint64_t
 
 struct TweakDBPropertyInfo
 {
+    TweakDBDataField* GetDataFieldPtr(const Red::TweakDBRecord* aRecord) const
+    {
+        if (!dataOffset)
+        {
+            return nullptr;
+        }
+
+        const auto recordDataOffset = reinterpret_cast<uintptr_t>(aRecord) + dataOffset;
+        return reinterpret_cast<TweakDBDataField*>(recordDataOffset);
+    }
+
     Red::CName name;
     const Red::CBaseRTTIType* type;
     const Red::CBaseRTTIType* elementType;
@@ -52,19 +63,33 @@ struct TweakDBPropertyInfo
 
 struct TweakDBRecordInfo
 {
+    [[nodiscard]] const Red::TweakDBPropertyInfo* GetPropInfo(Red::CName aPropName) const
+    {
+        const auto& propIt = propsByName.find(aPropName);
+        return propIt != propsByName.end() ? propIt->second.get() : nullptr;
+    }
+
+    uint32_t* GetEnumFieldPtr(const Red::TweakDBRecord* aRecord) const
+    {
+        if (!enumFieldOffset)
+        {
+            return nullptr;
+        }
+
+        const auto recordDataOffset = reinterpret_cast<uintptr_t>(aRecord) + enumFieldOffset;
+        return reinterpret_cast<uint32_t*>(recordDataOffset);
+    }
+
     Red::CName name;
     const Red::CClass* type;
     const Red::CClass* parent;
-    Core::Map<Red::CName, Core::SharedPtr<Red::TweakDBPropertyInfo>> props;
-    bool extraFlats;
+    Core::Vector<Core::SharedPtr<Red::TweakDBPropertyInfo>> props;
+    Core::Map<Red::CName, Core::SharedPtr<Red::TweakDBPropertyInfo>> propsByName;
+    bool hasExtraFlats;
+    const Red::CEnum* enumFieldType;
+    uintptr_t enumFieldOffset;
     std::string shortName;
     uint32_t typeHash;
-
-    [[nodiscard]] const Red::TweakDBPropertyInfo* GetPropInfo(Red::CName aPropName) const
-    {
-        const auto& propIt = props.find(aPropName);
-        return propIt != props.end() ? propIt->second.get() : nullptr;
-    }
 };
 
 class TweakDBReflection
