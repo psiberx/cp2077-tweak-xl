@@ -1,11 +1,6 @@
 #include "Manager.hpp"
 #include "Red/TweakDB/Raws.hpp"
 
-namespace
-{
-constexpr auto OptimizedFlatChunkSize = 16000;
-}
-
 Red::TweakDBManager::TweakDBManager()
     : TweakDBManager(Red::TweakDB::Get())
 {
@@ -393,26 +388,16 @@ void Red::TweakDBManager::CommitBatch(const BatchPtr& aBatch)
         CreateBaseName(id, name);
     }
 
+    if (!aBatch->flats.empty())
     {
-        Red::SortedUniqueArray<Red::TweakDBID> flatsChunk;
+        SortedUniqueArray<TweakDBID> batchFlats;
+        batchFlats.Reserve(static_cast<uint32_t>(aBatch->flats.size()));
+        std::ranges::copy(aBatch->flats, batchFlats.entries);
+        batchFlats.size = aBatch->flats.size();
+        batchFlats.Sort();
 
-        for (const auto& flatId : aBatch->flats)
-        {
-            flatsChunk.InsertOrAssign(flatId);
-
-            if (flatsChunk.size >= OptimizedFlatChunkSize)
-            {
-                std::unique_lock flatLockRW(m_tweakDb->mutex00);
-                m_tweakDb->flats.InsertOrAssign(flatsChunk);
-                flatsChunk.Clear();
-            }
-        }
-
-        if (flatsChunk.size > 0)
-        {
-            std::unique_lock flatLockRW(m_tweakDb->mutex00);
-            m_tweakDb->flats.InsertOrAssign(flatsChunk);
-        }
+        std::unique_lock flatLockRW(m_tweakDb->mutex00);
+        m_tweakDb->flats.InsertOrAssign(batchFlats);
     }
 
     for (const auto& [recordId, recordInfo] : aBatch->records)
