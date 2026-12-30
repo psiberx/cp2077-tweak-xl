@@ -380,7 +380,6 @@ void App::YamlReader::HandleRecordNode(App::TweakChangeset& aChangeset, Property
             continue;
 
         const auto propName = ComposeFlatName(aRecordName, nodeKey);
-        const auto propPath = ComposeFlatName(aRecordPath, nodeKey);
 
         const auto propInfo = recordInfo->GetPropInfo(nodeKey.c_str());
 
@@ -406,6 +405,8 @@ void App::YamlReader::HandleRecordNode(App::TweakChangeset& aChangeset, Property
         {
             if (propInfo->isArray && originalData.IsSequence())
             {
+                const auto propPath = ComposeFlatName(aRecordPath, nodeKey);
+
                 auto inlineFailed = false;
 
                 for (auto itemIndex = 0; itemIndex < originalData.size(); ++itemIndex)
@@ -430,11 +431,26 @@ void App::YamlReader::HandleRecordNode(App::TweakChangeset& aChangeset, Property
 
                         if (overrideData.IsNull())
                         {
-                            overrideData = YAML::Clone(originalData);
+                            overrideData = YAML::Node(YAML::NodeType::Sequence);
+                            overrideData.SetTag(originalData.Tag());
+                            overrideData.SetStyle(originalData.Style());
+
+                            for (auto i = 0; i < itemIndex; ++i)
+                            {
+                                overrideData.push_back(originalData[i]);
+                            }
                         }
 
                         // Overwrite inline item with foreign key
-                        overrideData[itemIndex] = inlineName;
+                        YAML::Node inlineNode(inlineName);
+                        inlineNode.SetTag(itemData.Tag());
+                        inlineNode.SetStyle(itemData.Style());
+
+                        overrideData.push_back(inlineNode);
+                    }
+                    else if (!overrideData.IsNull())
+                    {
+                        overrideData.push_back(itemData);
                     }
                 }
 
@@ -443,6 +459,8 @@ void App::YamlReader::HandleRecordNode(App::TweakChangeset& aChangeset, Property
             }
             else if (originalData.IsMap())
             {
+                const auto propPath = ComposeFlatName(aRecordPath, nodeKey);
+
                 auto sourceId = Red::TweakDBID();
                 auto foreignType = propInfo->foreignType;
 
@@ -478,6 +496,8 @@ void App::YamlReader::HandleRecordNode(App::TweakChangeset& aChangeset, Property
         // Array mutations
         if (propInfo->isArray)
         {
+            const auto propPath = ComposeFlatName(aRecordPath, nodeKey);
+
             if (HandleMutations(aChangeset, propPath, propName, nodeData, propInfo->elementType))
             {
                 if (isOriginalBase)
@@ -520,27 +540,21 @@ bool App::YamlReader::ResolveInlineNode(App::TweakChangeset& aChangeset, const s
             const auto sourceId = ResolveTweakDBID(cloneAttr);
             const auto sourceType = ResolveRecordInstanceType(aChangeset, sourceId);
 
-            if (sourceType)
+            if (!sourceType)
             {
-                if (sourceType->IsA(aForeignType))
-                {
-                    aSourceId = sourceId;
-                    aForeignType = sourceType;
-                    return true;
-                }
-                else
-                {
-                    LogError("{}: Cannot inline from {}, the record has incompatible type.",
-                             aPath, cloneAttr.Scalar());
-                }
-            }
-            else
-            {
-                LogError("{}: Cannot clone from {}, the record doesn't exist.",
-                         aPath, cloneAttr.Scalar());
+                LogError("{}: Cannot clone from {}, the record doesn't exist.", aPath, cloneAttr.Scalar());
+                return false;
             }
 
-            return false;
+            if (!sourceType->IsA(aForeignType))
+            {
+                LogError("{}: Cannot inline from {}, the record has incompatible type.", aPath, cloneAttr.Scalar());
+                return false;
+            }
+
+            aSourceId = sourceId;
+            aForeignType = sourceType;
+            return true;
         }
     }
 

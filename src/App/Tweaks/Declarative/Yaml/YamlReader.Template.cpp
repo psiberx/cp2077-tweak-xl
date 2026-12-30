@@ -9,9 +9,6 @@ constexpr auto AttrMark = '$';
 constexpr auto AttrOpen = "({";
 constexpr auto AttrClose = ")}";
 
-using InstanceData = Core::Map<uint64_t, YAML::Node>;
-const InstanceData s_blankInstanceData;
-
 uint64_t MakeKey(const std::string& aName)
 {
     return Red::FNV1a64(aName.c_str());
@@ -22,7 +19,49 @@ uint64_t MakeKey(const char* aName, uint32_t aSize)
     return Red::FNV1a64(reinterpret_cast<const uint8_t*>(aName), aSize);
 }
 
-std::string FormatString(const std::string& aInput, const InstanceData& aData)
+struct InstanceData
+{
+    InstanceData() = default;
+
+    explicit InstanceData(const YAML::Node& aNode, const InstanceData* aParent = nullptr)
+        : parent(aParent)
+    {
+        for (const auto& propIt : aNode)
+        {
+            const auto propKey = MakeKey(propIt.first.Scalar());
+            const auto& propValue = propIt.second;
+
+            data[propKey] = propValue;
+        }
+    }
+
+    const YAML::Node* GetNode(uint64_t aKey) const
+    {
+        for (auto* instance = this; instance != nullptr; instance = instance->parent)
+        {
+            const auto it = instance->data.find(aKey);
+            if (it != instance->data.end())
+            {
+                return &it->second;
+            }
+        }
+
+        return nullptr;
+    }
+
+    const char* GetString(uint64_t aKey) const
+    {
+        const auto* node = GetNode(aKey);
+        return (node && node->IsScalar()) ? node->Scalar().c_str() : nullptr;
+    }
+
+    Core::Map<uint64_t, YAML::Node> data;
+    const InstanceData* parent{nullptr};
+};
+
+const InstanceData s_blankInstanceData;
+
+std::string FormatString(const std::string& aInput, const InstanceData& aInstanceData)
 {
     constexpr auto MaxLength = 512;
 
@@ -90,16 +129,7 @@ std::string FormatString(const std::string& aInput, const InstanceData& aData)
         str = attrClose + 1;
 
         const auto attr = MakeKey(attrOpen + 2, attrClose - attrOpen - 2);
-        const char* value = nullptr;
-
-        const auto it = aData.find(attr);
-        if (it != aData.end())
-        {
-            if (it.value().IsScalar())
-            {
-                value = it.value().Scalar().c_str();
-            }
-        }
+        const char* value = aInstanceData.GetString(attr);
 
         if (value)
         {
@@ -122,17 +152,6 @@ std::string FormatString(const std::string& aInput, const InstanceData& aData)
     return buffer;
 }
 
-void PrepareInstanceData(InstanceData& aInstanceData, const YAML::Node& aInstanceDataNode)
-{
-    for (const auto& propIt : aInstanceDataNode)
-    {
-        const auto propKey = MakeKey(propIt.first.Scalar());
-        const auto& propValue = propIt.second;
-
-        aInstanceData[propKey] = propValue;
-    }
-}
-
 void ProcessNode(YAML::Node& aNode, const InstanceData& aInstanceData)
 {
     switch (aNode.Type())
@@ -148,10 +167,9 @@ void ProcessNode(YAML::Node& aNode, const InstanceData& aInstanceData)
             if (markPos == 0)
             {
                 const auto attr = MakeKey(value.data() + 2, value.size() - 3);
-                auto it = aInstanceData.find(attr);
-                if (it != aInstanceData.end())
+                if (const auto* instanceNode = aInstanceData.GetNode(attr))
                 {
-                    expandedNode = YAML::Clone(it->second);
+                    expandedNode = YAML::Clone(*instanceNode);
                 }
             }
 
@@ -207,8 +225,7 @@ void ProcessNode(YAML::Node& aNode, const InstanceData& aInstanceData)
 
                         for (std::size_t j = 0; j < instanceListNode.size(); ++j)
                         {
-                            InstanceData instanceData{aInstanceData};
-                            PrepareInstanceData(instanceData, instanceListNode[j]);
+                            InstanceData instanceData(instanceListNode[j], &aInstanceData);
 
                             auto instanceNode = YAML::Clone(subNode);
                             ProcessNode(instanceNode, instanceData);
@@ -321,8 +338,7 @@ void App::YamlReader::ProcessTemplates(YAML::Node& aRootNode)
 
         for (std::size_t i = 0; i < instanceListNode.size(); ++i)
         {
-            InstanceData instanceData;
-            PrepareInstanceData(instanceData, instanceListNode[i]);
+            InstanceData instanceData(instanceListNode[i]);
 
             auto instanceName = FormatString(topKey, instanceData);
             auto instanceNode = YAML::Clone(topNode);
