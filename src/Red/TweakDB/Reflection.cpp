@@ -351,13 +351,31 @@ Core::SharedPtr<Red::TweakDBRecordInfo> Red::TweakDBReflection::CollectRecordInf
 
 Red::TweakDBID Red::TweakDBReflection::GetRecordSampleId(const Red::CClass* aType)
 {
-    std::shared_lock<Red::SharedSpinLock> recordLockR(m_tweakDb->mutex01);
-    auto* records = m_tweakDb->recordsByType.Get(const_cast<Red::CClass*>(aType));
+    {
+        std::shared_lock recordLockR(m_tweakDb->mutex01);
+        auto* records = m_tweakDb->recordsByType.Get(const_cast<Red::CClass*>(aType));
+        if (records != nullptr)
+        {
+            return records->Begin()->GetPtr<Red::TweakDBRecord>()->recordID;
+        }
+    }
 
-    if (records == nullptr)
-        return {};
+    if (!aType->flags.isAbstract)
+    {
+        TweakDBID sampleId{aType->GetName()};
+        Raw::CreateRecord(m_tweakDb, GetRecordTypeHash(aType), sampleId);
 
-    return records->Begin()->GetPtr<Red::TweakDBRecord>()->recordID;
+        {
+            std::shared_lock recordLockR(m_tweakDb->mutex01);
+            auto* record = m_tweakDb->recordsByID.Get(sampleId);
+            if (record != nullptr)
+            {
+                return sampleId;
+            }
+        }
+    }
+
+    return {};
 }
 
 uint32_t Red::TweakDBReflection::GetRecordTypeHash(const Red::CClass* aType)
@@ -376,7 +394,7 @@ std::string Red::TweakDBReflection::ResolvePropertyName(Red::TweakDBID aSampleId
 
     auto propId = aSampleId + PropSeparator + propName;
 
-    std::shared_lock<Red::SharedSpinLock> flatLockR(m_tweakDb->mutex00);
+    std::shared_lock flatLockR(m_tweakDb->mutex00);
 
     auto propFlat = m_tweakDb->flats.Find(propId);
     if (propFlat == m_tweakDb->flats.End())
@@ -400,7 +418,7 @@ int32_t Red::TweakDBReflection::ResolveDefaultValue(const Red::CClass* aType, co
 
     const auto defaultFlatId = Red::TweakDBID(defaultFlatName);
 
-    std::shared_lock<Red::SharedSpinLock> flatLockR(m_tweakDb->mutex00);
+    std::shared_lock flatLockR(m_tweakDb->mutex00);
 
     auto defaultFlat = m_tweakDb->flats.Find(defaultFlatId);
 
